@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>my wordl</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:12px;background:#172820;color:#fff1cf;font-family:monospace;display:grid;place-items:center;min-height:100vh}
+#app{width:min(100%,1000px);background:#29483b;border:4px solid #f3d996;padding:10px;box-shadow:0 10px #0e1913}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:4px 2px 10px}
+h1{margin:0;color:#ffdc8a;font-size:clamp(28px,5vw,42px);text-shadow:3px 3px #8b563f}#tag{font-size:10px;color:#c5dba9}
+#stage{position:relative;width:100%;aspect-ratio:16/9;background:#77b96c;border:4px solid #111f18;overflow:hidden}
+canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
+#hud{position:absolute;top:8px;left:8px;right:8px;display:flex;justify-content:space-between;pointer-events:none;font-size:12px;text-shadow:2px 2px #172820}
+.chip{background:#1b332bdd;padding:7px;border:2px solid #e8d596}
+#hint{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);padding:7px 10px;background:#fff0c9;color:#20382c;border:2px solid white;font-weight:bold;font-size:12px;display:none;white-space:nowrap}
+.screen{position:absolute;inset:0;background:#14271cdd;display:grid;place-items:center;padding:12px}
+.card{max-width:440px;width:100%;background:#29483b;border:3px solid #f3d996;padding:20px;text-align:center;box-shadow:6px 6px #101c16}
+.card h2{color:#ffdc8a;margin:0 0 8px;font-size:27px}.card p{font-size:12px;line-height:1.6;color:#e2edc9}
+button,select{font:inherit}button{background:#f4c96e;color:#253b2d;border:3px solid #fff1c7;padding:9px 12px;font-weight:bold;cursor:pointer;margin:4px}
+button.alt{background:#b9dfa2}label{display:flex;justify-content:space-between;gap:10px;padding:7px;margin:6px 0;background:#1e382e;font-size:12px}select{max-width:55%}
+#below{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-top:10px;font-size:11px;color:#d4e5ba}
+#mobile{display:none;gap:5px}#mobile button{padding:7px;margin:0}
+@media(max-width:620px){body{padding:4px}#app{padding:6px}#below{font-size:9px}#mobile{display:flex}.desktop{display:none}}
+</style>
+</head>
+<body><div id="app">
+<header><div><h1>my wordl</h1><div id="tag">PIXEL ADVENTURE · WIOSKI, DOMY I WODOSPADY</div></div><div id="tag">WERSJA 2.0</div></header>
+<div id="stage">
+<canvas id="screen" width="800" height="450"></canvas>
+<div id="hud"><span class="chip" id="place">🌿 Zielona Dolina</span><span class="chip" id="score">✦ 0 / 8</span></div>
+<div id="hint"></div>
+<section class="screen" id="mainMenu"><div class="card">
+<div style="font-size:34px">🌲 🏡 💧</div><h2>Witaj w my wordl!</h2>
+<p>Zwiedzaj dużą krainę, odwiedzaj osiem budynków, poznawaj mieszkańców i zbieraj kryształy.</p>
+<button id="play">▶ GRAJ</button><button class="alt" id="appearance">🎨 ZMIEŃ POSTAĆ</button>
+<p>WASD / strzałki — ruch · E — wejście / rozmowa · ESC — pauza</p>
+</div></section>
+<section class="screen" id="styleMenu" style="display:none"><div class="card"><h2>Wygląd postaci</h2>
+<label>Włosy <select id="hair"><option value="#51372d">Brązowe</option><option value="#e7c15d">Blond</option><option value="#c96a4e">Rude</option><option value="#242b35">Czarne</option><option value="#8659a8">Fioletowe</option></select></label>
+<label>Ubranie <select id="shirt"><option value="#e16b58">Koralowe</option><option value="#4d91d1">Niebieskie</option><option value="#e3b94f">Żółte</option><option value="#8d70bd">Fioletowe</option><option value="#65a66a">Zielone</option></select></label>
+<label>Czapka <select id="hat"><option value="none">Bez czapki</option><option value="#e6c45f">Żółta</option><option value="#c85e50">Czerwona</option><option value="#e8e4d7">Biała</option></select></label>
+<div><button id="saveStyle">ZAPISZ</button><button class="alt" id="backStyle">WRÓĆ</button></div>
+</div></section>
+<section class="screen" id="pauseMenu" style="display:none"><div class="card"><h2>Pauza</h2><button id="resume">WRÓĆ DO GRY</button><button class="alt" id="editFromPause">ZMIEN POSTAĆ</button><button id="home">MENU GŁÓWNE</button></div></section>
+<section class="screen" id="winMenu" style="display:none"><div class="card"><h2>✨ Brawo!</h2><p>Zebrano wszystkie kryształy! Możesz dalej zwiedzać krainę.</p><button id="keepPlaying">DALEJ</button></div></section>
+</div>
+<div id="below"><span class="desktop">RUCH: WASD / STRZAŁKI · AKCJA: E · PAUZA: ESC</span><div id="mobile">
+<button data-key="ArrowLeft">◀</button><button data-key="ArrowUp">▲</button><button data-key="ArrowDown">▼</button><button data-key="ArrowRight">▶</button><button id="mobileAction" class="alt">E</button>
+</div><span>Odkrywaj · Rozmawiaj · Wchodź do domów</span></div>
+</div>
+<script>
+(()=>{
+const canvas=document.getElementById('screen'),ctx=canvas.getContext('2d');
+const $=id=>document.getElementById(id);
+const show=id=>{['mainMenu','styleMenu','pauseMenu','winMenu'].forEach(s=>$(s).style.display='none');if(id)$(id).style.display='grid'};
+const player={x:390,y:330,speed:2.5,hair:'#51372d',shirt:'#e16b58',hat:'none',walk:0};
+const map={w:2000,h:1300},cam={x:0,y:0};
+const homes=[
+ {name:'Piekarnia',x:230,y:210,wall:'#e9c58c',roof:'#b95747',type:0},
+ {name:'Domek Lili',x:530,y:420,wall:'#d9b8a0',roof:'#8f5c80',type:1},
+ {name:'Sklepik',x:880,y:220,wall:'#d9cf91',roof:'#577d9b',type:2},
+ {name:'Biblioteka',x:1180,y:570,wall:'#dfbd85',roof:'#6c7658',type:3},
+ {name:'Gospoda',x:360,y:930,wall:'#d7b17c',roof:'#9b5942',type:4},
+ {name:'Wieża czarodzieja',x:1640,y:270,wall:'#c0b5db',roof:'#66518d',type:5},
+ {name:'Domek nad wodą',x:1630,y:970,wall:'#c2d7c0',roof:'#508a82',type:6},
+ {name:'Warsztat',x:900,y:1010,wall:'#d1a878',roof:'#8b6847',type:7}
+];
+const people=[
+ {x:425,y:305,name:'Mila',text:'Witaj! Przy wodospadzie znajdziesz magiczne kryształy.',color:'#dc8a63'},
+ {x:760,y:520,name:'Tomek',text:'Każdy dom ma swoją historię. Zajrzyj do środka!',color:'#6295c0'},
+ {x:1080,y:350,name:'Zosia',text:'W bibliotece są najciekawsze opowieści.',color:'#b77da4'},
+ {x:1510,y:810,name:'Wędrowiec',text:'Szukaj małych błysków w trawie!',color:'#6a9c67'},
+ {x:690,y:1120,name:'Majster',text:'Mój warsztat jest zawsze otwarty.',color:'#ccaa5e'}
+];
+const gems=[{x:160,y:630},{x:700,y:180},{x:1030,y:490},{x:1400,y:260},{x:1830,y:500},{x:1570,y:1130},{x:830,y:1200},{x:1900,y:850}];
+let trees=[],seed=246813;function random(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
+for(let i=0;i<115;i++){let x=20+random()*1960,y=20+random()*1260;if(!homes.some(h=>x>h.x-70&&x<h.x+175&&y>h.y-70&&y<h.y+145))trees.push({x,y})}
+let running=false,paused=false,interior=null,keys={},gemsFound=0,toast='',toastTime=0;
+function rect(x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(Math.round(x),Math.round(y),w,h)}
+function text(t,x,y,color='#fff0c9'){ctx.font='bold 10px monospace';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#263a2d';ctx.strokeText(t,x,y);ctx.fillStyle=color;ctx.fillText(t,x,y)}
+function character(x,y){
+ rect(x-8,y+10,17,5,'#4d8050');rect(x-7,y-9,15,20,player.shirt);
+ rect(x-6,y+8,5,6,'#594333');rect(x+2,y+8,5,6,'#594333');
+ rect(x-6,y-19,13,11,'#f0c49b');rect(x-7,y-22,15,7,player.hair);
+ rect(x-5,y-14,3,3,'#302b27');rect(x+2,y-14,3,3,'#302b27');
+ if(player.hat!=='none'){rect(x-8,y-24,17,5,player.hat);rect(x-5,y-28,11,5,player.hat)}
+}
+function drawTree(t){rect(t.x-5,t.y+10,11,17,'#855338');rect(t.x-17,t.y-7,35,28,'#2e7047');rect(t.x-12,t.y-18,26,22,'#42864e');rect(t.x-5,t.y-24,13,14,'#579955')}
+function drawHouse(h){
+ let x=h.x,y=h.y;rect(x-5,y+68,110,9,'#547e50');rect(x,y+3,100,69,h.wall);
+ rect(x-8,y-5,116,16,h.roof);rect(x+8,y-18,84,15,h.roof);rect(x+23,y-27,55,11,h.roof);
+ rect(x+12,y+20,18,20,'#a8d7d4');rect(x+70,y+20,18,20,'#a8d7d4');
+ rect(x+39,y+40,23,32,'#704631');rect(x+43,y+44,15,28,'#9b6946');rect(x+55,y+56,3,3,'#f4d276');
+ rect(x+31,y-2,39,11,'#efd59a');text(h.name.slice(0,12),x+50,y+6,'#59412e');
+}
+function drawWaterfall(x,y){
+ rect(x-15,y-4,120,70,'#687d69');rect(x,y,95,48,'#55b4cb');
+ for(let i=0;i<6;i++)rect(x+7+i*15,y+4,6,40,i%2?'#b8eeee':'#69c7d7');
+ rect(x-10,y+47,120,12,'#438e9e');rect(x+14,y-25,67,30,'#8c9690');
+ for(let i=0;i<5;i++)rect(x+20+i*11,y-20,4,30,'#c7f1e7');
+}
+function drawWorld(){
+ rect(0,0,map.w,map.h,'#79b86e');
+ for(let i=0;i<260;i++)rect((i*173)%map.w,(i*97)%map.h,3,2,i%3?'#83c276':'#70ac66');
+ ctx.lineCap='round';ctx.strokeStyle='#c7aa76';ctx.lineWidth=31;ctx.beginPath();ctx.moveTo(0,350);ctx.lineTo(2000,350);ctx.moveTo(390,0);ctx.lineTo(390,1300);ctx.moveTo(390,350);ctx.lineTo(750,540);ctx.lineTo(1150,600);ctx.lineTo(1450,850);ctx.lineTo(1800,1020);ctx.stroke();
+ ctx.strokeStyle='#55abc1';ctx.lineWidth=45;ctx.beginPath();ctx.moveTo(1500,0);ctx.lineTo(1570,350);ctx.lineTo(1510,720);ctx.lineTo(1630,1040);ctx.stroke();
+ ctx.strokeStyle='#a5e8e1';ctx.lineWidth=4;ctx.stroke();
+ rect(1470,600,90,42,'#906844');for(let i=0;i<8;i++)rect(1478+i*10,603,4,36,'#d4ad75');
+ drawWaterfall(1790,690);
+ trees.forEach(t=>{if(t.x>cam.x-50&&t.x<cam.x+850&&t.y>cam.y-50&&t.y<cam.y+500)drawTree(t)});
+ homes.forEach(drawHouse);
+ gems.forEach((v,i)=>{if(v.got)return;let b=Math.sin(Date.now()/240+i)*3;rect(v.x-5,v.y-5+b,11,13,'#4d9ac0');rect(v.x-2,v.y-10+b,6,18,'#c5ffff');rect(v.x,v.y-6+b,2,11,'white')});
+ people.forEach(n=>{rect(n.x-7,n.y-7,14,18,n.color);rect(n.x-6,n.y-18,12,11,'#edc49f');rect(n.x-7,n.y-21,14,5,'#584235');text(n.name,n.x,n.y-27)});
+ text('ZIELONA DOLINA',450,120);text('WODOSPAD',1840,660,'#e8ffff');text('STARY LAS',1640,180);
+}
+function drawInterior(h){
+ const wall=['#d9b88c','#cdb8a0','#c9c58e','#b79e75','#bd9062','#a69ac8','#a9c8b1','#bf9c73'][h.type];
+ const rug=['#9d5a50','#8c667b','#5b8294','#6e6c91','#ae6d4a','#65548a','#5e9ba2','#856347'][h.type];
+ rect(0,0,800,450,wall);rect(0,0,800,55,rug);
+ for(let y=70;y<340;y+=28)rect(20,y,760,2,'#ffffff22');
+ rect(0,340,800,110,'#9b704d');
+ rect(265,265,270,90,rug);rect(280,280,240,60,'#e0ad6c');
+ // windows
+ for(let x of [85,610]){rect(x,90,100,72,'#76503b');rect(x+7,97,86,58,'#8bd0d1');rect(x+48,97,4,58,'#f0e2b9');rect(x+7,123,86,4,'#f0e2b9')}
+ if(h.type===0||h.type===2||h.type===7){rect(80,210,220,75,'#986944');rect(95,195,190,20,'#e5c28c');for(let i=0;i<5;i++)rect(105+i*35,220,22,25,['#d66e5c','#e4c15e','#6e9eaa','#8cae75','#b88abc'][i])}
+ else if(h.type===3){for(let i=0;i<3;i++){rect(65+i*245,90,170,215,'#75513b');for(let j=0;j<4;j++){rect(70+i*245,110+j*45,160,6,'#d2a66c');for(let k=0;k<7;k++)rect(77+i*245+k*21,117+j*45,12,32,['#b75d50','#5587a1','#d2ad54','#6c956d'][k%4])}}}
+ else{rect(85,215,220,78,'#9b6b48');rect(105,195,180,35,'#d2b185');rect(530,210,170,78,'#805b49');rect(550,190,130,30,'#d8b5a0')}
+ rect(354,390,92,60,'#64452f');rect(366,398,68,52,'#a06c46');rect(394,397,12,53,'#60422e');character(player.x,player.y);text('E  ·  WYJDŹ NA ZEWNĄTRZ',400,430);text(h.name.toUpperCase(),400,35);
+}
+function nearest(){
+ if(interior){return player.x>340&&player.x<460&&player.y>370?{kind:'exit',label:'E · Wyjdź na zewnątrz'}:null}
+ let best=null,bd=999;
+ homes.forEach(h=>{let d=Math.hypot(player.x-(h.x+50),player.y-(h.y+75));if(d<48&&d<bd){bd=d;best={kind:'house',item:h,label:'E · Wejdź do: '+h.name}}});
+ people.forEach(n=>{let d=Math.hypot(player.x-n.x,player.y-n.y);if(d<38&&d<bd){bd=d;best={kind:'person',item:n,label:'E · Porozmawiaj z '+n.name}}});
+ gems.forEach(v=>{if(v.got)return;let d=Math.hypot(player.x-v.x,player.y-v.y);if(d<28&&d<bd){bd=d;best={kind:'gem',item:v,label:'E · Podnieś kryształ ✧'}}});
+ return best;
+}
+function action(){
+ let n=nearest();if(!n){say('Podejdź bliżej do obiektu.');return}
+ if(n.kind==='house'){interior=n.item;player.x=400;player.y=345;say('Witaj w miejscu: '+interior.name+'!')}
+ if(n.kind==='exit'){let h=interior;interior=null;player.x=h.x+50;player.y=h.y+95;say('Wyszedłeś z domu!')}
+ if(n.kind==='person')say(n.item.name+': „'+n.item.text+'”');
+ if(n.kind==='gem'){n.item.got=true;gemsFound++;$('score').textContent='✦ '+gemsFound+' / 8';say('Kryształ zebrany! '+gemsFound+'/8');if(gemsFound===8)setTimeout(()=>{if(running&&!paused)$('winMenu').style.display='grid'},350)}
+}
+function say(t){toast=t;toastTime=150}
+function draw(){
+ if(running&&!paused){
+  let dx=0,dy=0;if(keys.ArrowLeft||keys.a)dx--;if(keys.ArrowRight||keys.d)dx++;if(keys.ArrowUp||keys.w)dy--;if(keys.ArrowDown||keys.s)dy++;
+  if(dx||dy){let len=Math.hypot(dx,dy),nx=player.x+dx/len*player.speed,ny=player.y+dy/len*player.speed;
+   if(interior){player.x=Math.max(25,Math.min(775,nx));player.y=Math.max(225,Math.min(410,ny))}
+   else{player.x=Math.max(15,Math.min(map.w-15,nx));player.y=Math.max(20,Math.min(map.h-20,ny))}
+   player.walk+=.2;
+  }
+  if(!interior){cam.x=Math.max(0,Math.min(map.w-800,player.x-400));cam.y=Math.max(0,Math.min(map.h-450,player.y-225))}
+  let near=nearest();$('hint').style.display=near?'block':'none';if(near)$('hint').textContent=near.label;
+  $('place').textContent=interior?'🏠 '+interior.name:(player.x>1550?'🌊 Wodospadowy Las':player.y>900?'🌻 Południowa Wioska':player.x>1000?'📚 Stara Osada':'🌿 Zielona Dolina');
+  if(toastTime>0){toastTime--;if(toastTime===0)toast=''}
+  if(toast){$('hint').style.display='block';$('hint').textContent=toast}
+ }
+ if(interior)drawInterior(interior);else{ctx.save();ctx.translate(-Math.floor(cam.x),-Math.floor(cam.y));drawWorld();character(player.x,player.y);ctx.restore()}
+ requestAnimationFrame(draw);
+}
+function begin(){running=true;paused=false;show(null)}
+$('play').onclick=begin;$('appearance').onclick=()=>{show('styleMenu');$('hair').value=player.hair;$('shirt').value=player.shirt;$('hat').value=player.hat};
+$('backStyle').onclick=()=>show(running?'pauseMenu':'mainMenu');
+$('saveStyle').onclick=()=>{player.hair=$('hair').value;player.shirt=$('shirt').value;player.hat=$('hat').value;show(running?null:'mainMenu');say('Wygląd postaci zapisany!');paused=false};
+$('resume').onclick=()=>{paused=false;show(null)};
+$('editFromPause').onclick=()=>{$('appearance').click()};
+$('home').onclick=()=>{running=false;paused=false;interior=null;show('mainMenu')};
+$('keepPlaying').onclick=()=>show(null);
+function doAction(){if(running&&!paused)action()}
+document.addEventListener('keydown',e=>{let k=e.key.length===1?e.key.toLowerCase():e.key;keys[k]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();if(k==='e'&&!e.repeat)doAction();if(k==='Escape'&&running&&!paused){paused=true;show('pauseMenu')}else if(k==='Escape'&&paused){paused=false;show(null)}});
+document.addEventListener('keyup',e=>{let k=e.key.length===1?e.key.toLowerCase():e.key;keys[k]=false});
+document.querySelectorAll('[data-key]').forEach(b=>{let k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true});['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false))});
+$('mobileAction').addEventListener('pointerdown',e=>{e.preventDefault();doAction()});
+draw();
+})();
+</script></body></html>
